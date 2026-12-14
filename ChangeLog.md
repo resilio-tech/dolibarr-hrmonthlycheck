@@ -1,5 +1,13 @@
 # CHANGELOG HRMONTHLYCHECK FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 1.3.0 (unreleased)
+
+### New Features
+- Choose in the setup the information to check, among the fixed information and the user extrafields, instead of a fixed list and a BYOD extrafield. The start and end dates are shown whenever they are chosen, not only when they fall in the month. Nothing is chosen after the upgrade
+
+### Tests
+- `HrMonthlyCheckLibTest.php` - fields chosen in the setup
+
 ## 1.2.1 (2026-11-05)
 
 ### Documentation

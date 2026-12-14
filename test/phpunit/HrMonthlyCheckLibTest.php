@@ -66,6 +66,32 @@ class HrMonthlyCheckLibTest extends TestCase
 	/**
 	 * @return void
 	 */
+	public function testSelectedFieldsFollowTheOrderOfTheAvailableFields(): void
+	{
+		$available = array('workrate', 'salary', 'datestart', 'options_byod');
+
+		$this->assertSame(array('salary', 'datestart', 'options_byod'), hrmonthlycheckSelectedFields('options_byod,datestart,salary', $available));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testSelectedFieldsDropTheFieldsThatNoLongerExist(): void
+	{
+		$this->assertSame(array('salary'), hrmonthlycheckSelectedFields('options_removed,salary', array('workrate', 'salary')));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testNoFieldIsSelectedByDefault(): void
+	{
+		$this->assertSame(array(), hrmonthlycheckSelectedFields('', array('workrate', 'salary')));
+	}
+
+	/**
+	 * @return void
+	 */
 	public function testWorkRateIsShownInPercent(): void
 	{
 		$langs = $this->frenchLangs();

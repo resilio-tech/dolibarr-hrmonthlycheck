@@ -32,6 +32,20 @@ require_once __DIR__.'/../lib/hrmonthlycheck.lib.php';
  */
 class HrMonthlyCheckRecap
 {
+	/** Translation keys of the fields that are not user extrafields, in display order */
+	const NATIVE_FIELDS = array(
+		'workrate' => 'HrMonthlyCheckWorkRate',
+		'weeklyhours' => 'WeeklyHours',
+		'salary' => 'Salary',
+		'address' => 'Address',
+		'unpaidleave' => 'HrMonthlyCheckUnpaidLeave',
+		'datestart' => 'HrMonthlyCheckStartDate',
+		'dateend' => 'HrMonthlyCheckEndDate',
+		'iban' => 'IBAN',
+	);
+
+	const EXTRAFIELD_PREFIX = 'options_';
+
 	/** @var DoliDB Database connection */
 	public $db;
 
@@ -41,8 +55,11 @@ class HrMonthlyCheckRecap
 	/** @var ExtraFields User extrafields */
 	private $extrafields;
 
-	/** @var string Code of the user extrafield holding BYOD */
-	private $byodField;
+	/** @var array<string,string> Labels of the user extrafields that can be checked, keyed by code */
+	private $extraFieldLabels = array();
+
+	/** @var array<string> Keys of the fields chosen in the setup */
+	private $selectedFields;
 
 	/**
 	 * Constructor
@@ -54,23 +71,13 @@ class HrMonthlyCheckRecap
 		$this->db = $db;
 
 		$this->extrafields = new ExtraFields($db);
-		$labels = $this->extrafields->fetch_name_optionals_label('user');
+		foreach ($this->extrafields->fetch_name_optionals_label('user') as $code => $label) {
+			if ($code !== HRMONTHLYCHECK_WORKRATE_EXTRAFIELD && $this->extrafields->attributes['user']['type'][$code] !== 'separate') {
+				$this->extraFieldLabels[$code] = $label;
+			}
+		}
 
-		$this->byodField = $this->configuredField('HRMONTHLYCHECK_BYOD_FIELD', $labels);
-	}
-
-	/**
-	 * Extrafield code stored in a setting, if it still exists.
-	 *
-	 * @param string               $const  Setting name
-	 * @param array<string,string> $labels Existing user extrafields
-	 * @return string Empty when not configured
-	 */
-	private function configuredField(string $const, array $labels): string
-	{
-		$code = getDolGlobalString($const);
-
-		return ($code !== '' && isset($labels[$code]) && preg_match('/^[a-z0-9_]+$/i', $code)) ? $code : '';
+		$this->selectedFields = hrmonthlycheckSelectedFields(getDolGlobalString('HRMONTHLYCHECK_FIELDS'), array_keys($this->availableFields()));
 	}
 
 	/**
@@ -91,8 +98,10 @@ class HrMonthlyCheckRecap
 		$sql = "SELECT u.rowid, u.firstname, u.lastname, u.email, u.salary, u.weeklyhours, u.dateemployment, u.dateemploymentend,";
 		$sql .= " u.address, u.zip, u.town, d.nom as state, d.code_departement as state_code, c.code as country_code, c.label as country,";
 		$sql .= " a.status as answer_status, a.note as answer_note, a.date_answer, ue.".HRMONTHLYCHECK_WORKRATE_EXTRAFIELD." as workrate";
-		if ($this->byodField !== '') {
-			$sql .= ", ue.".$this->byodField." as byod";
+		foreach ($this->selectedFields as $key) {
+			if (strpos($key, self::EXTRAFIELD_PREFIX) === 0) {
+				$sql .= ", ue.".substr($key, strlen(self::EXTRAFIELD_PREFIX))." as ".$key;
+			}
 		}
 		$sql .= " FROM ".$this->db->prefix()."user as u";
 		$sql .= " LEFT JOIN ".$this->db->prefix()."c_departements as d ON d.rowid = u.fk_state";
@@ -220,7 +229,22 @@ class HrMonthlyCheckRecap
 	}
 
 	/**
-	 * Labels of the recap fields, in display order.
+	 * Translation keys of all the fields that can be chosen in the setup, in display order.
+	 *
+	 * @return array<string,string>
+	 */
+	public function availableFields(): array
+	{
+		$fields = self::NATIVE_FIELDS;
+		foreach ($this->extraFieldLabels as $code => $label) {
+			$fields[self::EXTRAFIELD_PREFIX.$code] = $label;
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Labels of the fields chosen in the setup, in display order.
 	 *
 	 * @param Translate $outputlangs Language
 	 * @return array<string,string>
@@ -229,25 +253,17 @@ class HrMonthlyCheckRecap
 	{
 		$outputlangs->loadLangs(array('users', 'salaries', 'companies', 'bills'));
 
+		$available = $this->availableFields();
 		$fields = array();
-		$fields['workrate'] = $outputlangs->transnoentities('HrMonthlyCheckWorkRate');
-		$fields['weeklyhours'] = $outputlangs->transnoentities('WeeklyHours');
-		$fields['salary'] = $outputlangs->transnoentities('Salary');
-		if ($this->byodField !== '') {
-			$fields['byod'] = $outputlangs->transnoentities('HrMonthlyCheckByod');
+		foreach ($this->selectedFields as $key) {
+			$fields[$key] = $outputlangs->transnoentities($available[$key]);
 		}
-		$fields['address'] = $outputlangs->transnoentities('Address');
-		$fields['unpaidleave'] = $outputlangs->transnoentities('HrMonthlyCheckUnpaidLeave');
-		$fields['datestart'] = $outputlangs->transnoentities('HrMonthlyCheckStartDate');
-		$fields['dateend'] = $outputlangs->transnoentities('HrMonthlyCheckEndDate');
-		$fields['iban'] = $outputlangs->transnoentities('IBAN');
 
 		return $fields;
 	}
 
 	/**
-	 * Values of the recap fields for one employee, as plain text.
-	 * The employment dates are empty when they fall outside the period.
+	 * Values of the fields chosen in the setup for one employee, as plain text.
 	 *
 	 * @param stdClass  $recap       Recap loaded by fetchAll()
 	 * @param Translate $outputlangs Language
@@ -255,27 +271,50 @@ class HrMonthlyCheckRecap
 	 */
 	public function values(stdClass $recap, $outputlangs): array
 	{
+		$values = array();
+		foreach ($this->selectedFields as $key) {
+			$values[$key] = dol_string_nohtmltag($this->value($key, $recap, $outputlangs));
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Value of one field for one employee.
+	 *
+	 * @param string    $key         Field key
+	 * @param stdClass  $recap       Recap loaded by fetchAll()
+	 * @param Translate $outputlangs Language
+	 * @return string
+	 */
+	private function value(string $key, stdClass $recap, $outputlangs): string
+	{
 		global $conf;
 
-		$values = array();
-		$values['workrate'] = hrmonthlycheckWorkRateText($recap->workrate, $outputlangs);
-		$values['weeklyhours'] = ((string) $recap->weeklyhours !== '') ? price($recap->weeklyhours, 0, $outputlangs, 0, 0) : '';
-		$values['salary'] = ((string) $recap->salary !== '') ? price($recap->salary, 0, $outputlangs, 1, -1, -1, $conf->currency) : '';
-		if ($this->byodField !== '') {
-			$values['byod'] = $this->extraFieldText($this->byodField, $recap->byod, $outputlangs);
+		switch ($key) {
+			case 'workrate':
+				return hrmonthlycheckWorkRateText($recap->workrate, $outputlangs);
+			case 'weeklyhours':
+				return ((string) $recap->weeklyhours !== '') ? price($recap->weeklyhours, 0, $outputlangs, 0, 0) : '';
+			case 'salary':
+				return ((string) $recap->salary !== '') ? price($recap->salary, 0, $outputlangs, 1, -1, -1, $conf->currency) : '';
+			case 'address':
+				return dol_format_address($recap, 1, ', ', $outputlangs);
+			case 'unpaidleave':
+				return $this->leavesText($recap->leaves, $outputlangs);
+			case 'datestart':
+				return $recap->datestart ? dol_print_date($recap->datestart, 'day', 'gmt', $outputlangs) : '';
+			case 'dateend':
+				return $recap->dateend ? dol_print_date($recap->dateend, 'day', 'gmt', $outputlangs) : '';
+			case 'iban':
+				return implode(', ', $recap->ibans);
+			default:
+				return $this->extraFieldText(substr($key, strlen(self::EXTRAFIELD_PREFIX)), $recap->$key, $outputlangs);
 		}
-		$values['address'] = dol_format_address($recap, 1, ', ', $outputlangs);
-		$values['unpaidleave'] = $this->leavesText($recap->leaves, $outputlangs);
-		$values['datestart'] = $recap->starts_in_period ? dol_print_date($recap->datestart, 'day', 'gmt', $outputlangs) : '';
-		$values['dateend'] = $recap->ends_in_period ? dol_print_date($recap->dateend, 'day', 'gmt', $outputlangs) : '';
-		$values['iban'] = implode(', ', $recap->ibans);
-
-		return array_map('dol_string_nohtmltag', $values);
 	}
 
 	/**
 	 * Recap of one employee as label => value, as shown to the employee.
-	 * The employment dates are left out when they fall outside the period.
 	 *
 	 * @param stdClass  $recap       Recap loaded by fetchAll()
 	 * @param Translate $outputlangs Language
@@ -287,9 +326,6 @@ class HrMonthlyCheckRecap
 
 		$lines = array();
 		foreach ($this->fields($outputlangs) as $key => $label) {
-			if (in_array($key, array('datestart', 'dateend')) && $values[$key] === '') {
-				continue;
-			}
 			$lines[$label] = $values[$key] !== '' ? $values[$key] : '-';
 		}
 

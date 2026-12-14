@@ -51,11 +51,11 @@ if (!$res) {
 }
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
-require_once DOL_DOCUMENT_ROOT.'/core/class/extrafields.class.php';
 require_once DOL_DOCUMENT_ROOT.'/holiday/class/holiday.class.php';
+require_once '../class/HrMonthlyCheckRecap.class.php';
 require_once '../lib/hrmonthlycheck.lib.php';
 
-$langs->loadLangs(array('admin', 'errors', 'holiday', 'hrmonthlycheck@hrmonthlycheck'));
+$langs->loadLangs(array('admin', 'errors', 'holiday', 'users', 'salaries', 'companies', 'bills', 'hrmonthlycheck@hrmonthlycheck'));
 
 if (!$user->admin) {
 	accessforbidden();
@@ -63,6 +63,9 @@ if (!$user->admin) {
 
 $action = GETPOST('action', 'aZ09');
 $backtopage = GETPOST('backtopage', 'alpha');
+
+$recap = new HrMonthlyCheckRecap($db);
+$availableFields = $recap->availableFields();
 
 
 /*
@@ -73,7 +76,8 @@ if ($action == 'update') {
 	$testMode = (int) GETPOST('test_mode', 'int');
 	$testRecipient = GETPOST('test_recipient', 'alphanohtml');
 	$testSetupValid = !$testMode || isValidEmail($testRecipient);
-	dolibarr_set_const($db, 'HRMONTHLYCHECK_BYOD_FIELD', GETPOST('byod_field', 'aZ09'), 'chaine', 0, '', $conf->entity);
+	$fields = hrmonthlycheckSelectedFields(implode(',', GETPOST('fields', 'array:aZ09')), array_keys($availableFields));
+	dolibarr_set_const($db, 'HRMONTHLYCHECK_FIELDS', implode(',', $fields), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'HRMONTHLYCHECK_UNPAID_LEAVE_TYPES', implode(',', array_map('intval', GETPOST('unpaid_leave_types', 'array:int'))), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'HRMONTHLYCHECK_ZULIP_SITE', GETPOST('zulip_site', 'alphanohtml'), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'HRMONTHLYCHECK_ZULIP_BOT_EMAIL', GETPOST('zulip_email', 'alphanohtml'), 'chaine', 0, '', $conf->entity);
@@ -101,9 +105,7 @@ if ($action == 'update') {
 
 $form = new Form($db);
 
-$extrafields = new ExtraFields($db);
-$userFields = $extrafields->fetch_name_optionals_label('user');
-unset($userFields[HRMONTHLYCHECK_WORKRATE_EXTRAFIELD]);
+$fieldLabels = array_map(array($langs, 'trans'), $availableFields);
 
 $holiday = new Holiday($db);
 $leaveTypes = array();
@@ -131,8 +133,9 @@ print '<input type="hidden" name="action" value="update">';
 print '<table class="noborder centpercent">';
 print '<tr class="liste_titre"><td class="titlefield">'.$langs->trans("Parameter").'</td><td>'.$langs->trans("Value").'</td></tr>';
 
-print '<tr class="oddeven"><td>'.$langs->trans("HrMonthlyCheckByodField").'</td>';
-print '<td>'.$form->selectarray('byod_field', $userFields, getDolGlobalString('HRMONTHLYCHECK_BYOD_FIELD'), 1, 0, 0, '', 1).'</td></tr>';
+$selectedFields = hrmonthlycheckSelectedFields(getDolGlobalString('HRMONTHLYCHECK_FIELDS'), array_keys($availableFields));
+print '<tr class="oddeven"><td>'.$langs->trans("HrMonthlyCheckFields").'</td>';
+print '<td>'.$form->multiselectarray('fields', $fieldLabels, $selectedFields, 0, 0, 'minwidth300').'</td></tr>';
 
 $selectedLeaveTypes = array_filter(explode(',', getDolGlobalString('HRMONTHLYCHECK_UNPAID_LEAVE_TYPES')));
 print '<tr class="oddeven"><td>'.$langs->trans("HrMonthlyCheckUnpaidLeaveTypes").'</td>';
