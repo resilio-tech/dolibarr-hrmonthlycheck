@@ -137,6 +137,18 @@ function hrmonthlycheckCountAnswers(array $recaps): array
 }
 
 /**
+ * Keys of the fields chosen in the setup that still exist, in the order of the available fields.
+ *
+ * @param string        $setting   Comma separated keys, as stored in the setup
+ * @param array<string> $available Keys of the available fields
+ * @return array<string>
+ */
+function hrmonthlycheckSelectedFields(string $setting, array $available): array
+{
+	return array_values(array_intersect($available, explode(',', $setting)));
+}
+
+/**
  * Whether a string is a period in the YYYYMM format.
  *
  * @param string $period Period to check
