@@ -8,6 +8,7 @@ Monthly check of their HR information by the employees, so HR no longer has to c
 - On the Dolibarr page, the employee sees the information chosen by HR in the setup, then confirms it or describes the change to make. The employee logs in with their own Dolibarr account and can change their answer at any time
 - On the 21st, a message is posted to the HR Zulip stream with the number of confirmations, change requests and employees without answer, and a link to the answers page
 - The answers page lists, for the chosen month, the change requests, the arrivals and departures, and the recap of all employees with their answer
+- On the check page and on the answers page, a warning is shown next to a value that changed since the previous month. The values are stored when the employees are asked on the 15th, so the warning needs the values of the month before
 
 ---
 

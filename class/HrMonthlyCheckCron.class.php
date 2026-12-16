@@ -77,7 +77,7 @@ class HrMonthlyCheckCron
 		$period = hrmonthlycheckCurrentPeriod();
 		$loader = new HrMonthlyCheckRecap($this->db);
 		$recaps = $loader->fetchAll($period);
-		if ($recaps === null) {
+		if ($recaps === null || !$loader->storeValues($period, $recaps)) {
 			$this->error = $loader->error;
 			return -1;
 		}

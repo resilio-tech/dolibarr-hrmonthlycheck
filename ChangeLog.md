@@ -1,5 +1,13 @@
 # CHANGELOG HRMONTHLYCHECK FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 1.4.0 (unreleased)
+
+### New Features
+- Warning next to a value that changed since the previous month, on the check page and on the answers page. The values are stored each month when the employees are asked on the 15th, so the warning shows from the second month after the upgrade. Disable and enable the module after the upgrade to create the table of the stored values
+
+### Tests
+- `HrMonthlyCheckLibTest.php` - previous period and values changed since the previous month
+
 ## 1.3.0 (2026-12-14)
 
 ### New Features

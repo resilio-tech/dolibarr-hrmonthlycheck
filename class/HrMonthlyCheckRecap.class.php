@@ -97,7 +97,7 @@ class HrMonthlyCheckRecap
 
 		$sql = "SELECT u.rowid, u.firstname, u.lastname, u.email, u.salary, u.weeklyhours, u.dateemployment, u.dateemploymentend,";
 		$sql .= " u.address, u.zip, u.town, d.nom as state, d.code_departement as state_code, c.code as country_code, c.label as country,";
-		$sql .= " a.status as answer_status, a.note as answer_note, a.date_answer, ue.".HRMONTHLYCHECK_WORKRATE_EXTRAFIELD." as workrate";
+		$sql .= " a.status as answer_status, a.note as answer_note, a.date_answer, pv.fieldvalues as previous_values, ue.".HRMONTHLYCHECK_WORKRATE_EXTRAFIELD." as workrate";
 		foreach ($this->selectedFields as $key) {
 			if (strpos($key, self::EXTRAFIELD_PREFIX) === 0) {
 				$sql .= ", ue.".substr($key, strlen(self::EXTRAFIELD_PREFIX))." as ".$key;
@@ -109,6 +109,8 @@ class HrMonthlyCheckRecap
 		$sql .= " LEFT JOIN ".$this->db->prefix()."user_extrafields as ue ON ue.fk_object = u.rowid";
 		$sql .= " LEFT JOIN ".$this->db->prefix()."hrmonthlycheck_answer as a ON a.fk_user = u.rowid";
 		$sql .= " AND a.entity = ".((int) $conf->entity)." AND a.yearmonth = '".$this->db->escape($period)."'";
+		$sql .= " LEFT JOIN ".$this->db->prefix()."hrmonthlycheck_value as pv ON pv.fk_user = u.rowid";
+		$sql .= " AND pv.entity = ".((int) $conf->entity)." AND pv.yearmonth = '".$this->db->escape(hrmonthlycheckPreviousPeriod($period))."'";
 		$sql .= " WHERE u.entity IN (".getEntity('user').")";
 		$sql .= " AND u.employee = 1 AND u.statut = 1";
 		$sql .= " AND (u.dateemployment IS NULL OR u.dateemployment <= '".$this->db->escape($lastDay)."')";
@@ -132,6 +134,7 @@ class HrMonthlyCheckRecap
 			$obj->starts_in_period = $obj->datestart && $obj->datestart >= $periodStart && $obj->datestart <= $periodEnd;
 			$obj->ends_in_period = $obj->dateend && $obj->dateend >= $periodStart && $obj->dateend <= $periodEnd;
 			$obj->date_answer = $this->db->jdate($obj->date_answer);
+			$obj->previous_values = json_decode((string) $obj->previous_values, true) ?: array();
 			$obj->leaves = array();
 			$obj->ibans = array();
 			$recaps[$obj->id] = $obj;
@@ -143,6 +146,88 @@ class HrMonthlyCheckRecap
 		}
 
 		return $recaps;
+	}
+
+	/**
+	 * Store the values of the employees for a period, to compare them with the next month.
+	 *
+	 * @param string              $period Period in the YYYYMM format
+	 * @param array<int,stdClass> $recaps Recaps loaded by fetchAll() for this period
+	 * @return bool False on error
+	 */
+	public function storeValues(string $period, array $recaps): bool
+	{
+		global $conf;
+
+		if (empty($recaps)) {
+			return true;
+		}
+
+		$this->db->begin();
+
+		$sql = "DELETE FROM ".$this->db->prefix()."hrmonthlycheck_value";
+		$sql .= " WHERE entity = ".((int) $conf->entity);
+		$sql .= " AND yearmonth = '".$this->db->escape($period)."'";
+		$sql .= " AND fk_user IN (".$this->db->sanitize(implode(',', array_keys($recaps))).")";
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			$this->db->rollback();
+			return false;
+		}
+
+		foreach ($recaps as $recap) {
+			$sql = "INSERT INTO ".$this->db->prefix()."hrmonthlycheck_value (entity, fk_user, yearmonth, fieldvalues)";
+			$sql .= " VALUES (".((int) $conf->entity).", ".((int) $recap->id).", '".$this->db->escape($period)."'";
+			$sql .= ", '".$this->db->escape((string) json_encode($this->rawValues($recap)))."')";
+			if (!$this->db->query($sql)) {
+				$this->error = $this->db->lasterror();
+				$this->db->rollback();
+				return false;
+			}
+		}
+
+		$this->db->commit();
+
+		return true;
+	}
+
+	/**
+	 * Keys of the fields chosen in the setup whose value changed since the values stored for the previous month.
+	 *
+	 * @param stdClass $recap Recap loaded by fetchAll()
+	 * @return array<string>
+	 */
+	public function changedFields(stdClass $recap): array
+	{
+		return hrmonthlycheckChangedFields($this->rawValues($recap), $recap->previous_values);
+	}
+
+	/**
+	 * Values of the fields chosen in the setup for one employee, independent of the language.
+	 *
+	 * @param stdClass $recap Recap loaded by fetchAll()
+	 * @return array<string,string>
+	 */
+	private function rawValues(stdClass $recap): array
+	{
+		$values = array();
+		foreach ($this->selectedFields as $key) {
+			switch ($key) {
+				case 'address':
+					$values[$key] = implode("\n", array($recap->address, $recap->zip, $recap->town, $recap->state_code, $recap->country_code));
+					break;
+				case 'unpaidleave':
+					$values[$key] = (string) json_encode($recap->leaves);
+					break;
+				case 'iban':
+					$values[$key] = implode(',', $recap->ibans);
+					break;
+				default:
+					$values[$key] = (string) $recap->$key;
+			}
+		}
+
+		return $values;
 	}
 
 	/**
@@ -314,11 +399,11 @@ class HrMonthlyCheckRecap
 	}
 
 	/**
-	 * Recap of one employee as label => value, as shown to the employee.
+	 * Recap of one employee as label and value by field key, as shown to the employee.
 	 *
 	 * @param stdClass  $recap       Recap loaded by fetchAll()
 	 * @param Translate $outputlangs Language
-	 * @return array<string,string>
+	 * @return array<string,array{label:string,value:string}>
 	 */
 	public function lines(stdClass $recap, $outputlangs): array
 	{
@@ -326,7 +411,7 @@ class HrMonthlyCheckRecap
 
 		$lines = array();
 		foreach ($this->fields($outputlangs) as $key => $label) {
-			$lines[$label] = $values[$key] !== '' ? $values[$key] : '-';
+			$lines[$key] = array('label' => $label, 'value' => $values[$key] !== '' ? $values[$key] : '-');
 		}
 
 		return $lines;

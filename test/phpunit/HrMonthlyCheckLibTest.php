@@ -92,6 +92,43 @@ class HrMonthlyCheckLibTest extends TestCase
 	/**
 	 * @return void
 	 */
+	public function testPreviousPeriod(): void
+	{
+		$this->assertSame('202611', hrmonthlycheckPreviousPeriod('202612'));
+		$this->assertSame('202512', hrmonthlycheckPreviousPeriod('202601'));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testFieldsThatDifferFromThePreviousMonthAreChanged(): void
+	{
+		$values = array('salary' => '5000', 'options_byod' => '0', 'workrate' => '80');
+		$previousValues = array('salary' => '5000', 'options_byod' => '1', 'workrate' => '100');
+
+		$this->assertSame(array('options_byod', 'workrate'), hrmonthlycheckChangedFields($values, $previousValues));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testFieldsWithoutPreviousValueAreNotChanged(): void
+	{
+		$this->assertSame(array(), hrmonthlycheckChangedFields(array('salary' => '5000', 'options_byod' => '1'), array('salary' => '5000')));
+		$this->assertSame(array(), hrmonthlycheckChangedFields(array('salary' => '5000'), array()));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testEmptiedFieldIsChanged(): void
+	{
+		$this->assertSame(array('options_byod'), hrmonthlycheckChangedFields(array('options_byod' => ''), array('options_byod' => '1')));
+	}
+
+	/**
+	 * @return void
+	 */
 	public function testWorkRateIsShownInPercent(): void
 	{
 		$langs = $this->frenchLangs();

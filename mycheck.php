@@ -134,8 +134,9 @@ if ($answer == 'confirm') {
 print '<span class="opacitymedium">'.$langs->trans('HrMonthlyCheckIntro', hrmonthlycheckPeriodLabel($period, $langs)).'</span><br><br>';
 
 print '<table class="border centpercent tableforfield">';
-foreach ($loader->lines($recap, $langs) as $label => $value) {
-	print '<tr><td class="titlefield">'.dol_escape_htmltag($label).'</td><td>'.dol_escape_htmltag($value).'</td></tr>';
+$changedFields = $loader->changedFields($recap);
+foreach ($loader->lines($recap, $langs) as $key => $line) {
+	print '<tr><td class="titlefield">'.dol_escape_htmltag($line['label']).'</td><td>'.dol_escape_htmltag($line['value']).hrmonthlycheckChangedWarning($key, $changedFields, $langs).'</td></tr>';
 }
 print '<tr><td class="titlefield">'.$langs->trans('HrMonthlyCheckYourAnswer').'</td><td>';
 print HrMonthlyCheckAnswer::statusBadge($recap->answer_status, $langs);

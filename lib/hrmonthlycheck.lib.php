@@ -96,10 +96,11 @@ function hrmonthlycheckPrintRecapTable($loader, $recaps, $title)
 		$employee->statut = 1;
 
 		$values = $loader->values($recap, $langs);
+		$changedFields = $loader->changedFields($recap);
 		print '<tr class="oddeven">';
 		print '<td class="nowraponall">'.$employee->getNomUrl(1).'</td>';
 		foreach (array_keys($fields) as $key) {
-			print '<td>'.dol_escape_htmltag($values[$key]).'</td>';
+			print '<td>'.dol_escape_htmltag($values[$key]).hrmonthlycheckChangedWarning($key, $changedFields, $langs).'</td>';
 		}
 		print '<td>'.HrMonthlyCheckAnswer::statusBadge($recap->answer_status, $langs);
 		if ((string) $recap->answer_note !== '') {
@@ -137,6 +138,42 @@ function hrmonthlycheckCountAnswers(array $recaps): array
 }
 
 /**
+ * Warning shown next to a field whose value changed since the previous month.
+ *
+ * @param string        $key           Field key
+ * @param array<string> $changedFields Keys of the fields that changed
+ * @param Translate     $outputlangs   Language
+ * @return string HTML, empty when the field did not change
+ */
+function hrmonthlycheckChangedWarning(string $key, array $changedFields, $outputlangs): string
+{
+	if (!in_array($key, $changedFields, true)) {
+		return '';
+	}
+
+	return ' '.img_warning($outputlangs->trans('HrMonthlyCheckChangedSincePreviousMonth'));
+}
+
+/**
+ * Keys of the fields whose value differs from the one stored for the previous month.
+ *
+ * @param array<string,string> $values         Values of the month
+ * @param array<string,string> $previousValues Values stored for the previous month
+ * @return array<string>
+ */
+function hrmonthlycheckChangedFields(array $values, array $previousValues): array
+{
+	$changed = array();
+	foreach ($values as $key => $value) {
+		if (array_key_exists($key, $previousValues) && $previousValues[$key] !== $value) {
+			$changed[] = $key;
+		}
+	}
+
+	return $changed;
+}
+
+/**
  * Keys of the fields chosen in the setup that still exist, in the order of the available fields.
  *
  * @param string        $setting   Comma separated keys, as stored in the setup
@@ -157,6 +194,20 @@ function hrmonthlycheckSelectedFields(string $setting, array $available): array
 function hrmonthlycheckIsValidPeriod($period)
 {
 	return (bool) preg_match('/^\d{4}(0[1-9]|1[0-2])$/', (string) $period);
+}
+
+/**
+ * Period of the month before a period.
+ *
+ * @param string $period Period in the YYYYMM format
+ * @return string Period in the YYYYMM format
+ */
+function hrmonthlycheckPreviousPeriod(string $period): string
+{
+	$year = (int) substr($period, 0, 4);
+	$month = (int) substr($period, 4, 2);
+
+	return $month === 1 ? sprintf('%04d12', $year - 1) : sprintf('%04d%02d', $year, $month - 1);
 }
 
 /**
