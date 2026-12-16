@@ -55,6 +55,7 @@ HrMonthlyCheckEndDate = End date
 HrMonthlyCheckNbDays = %s day(s)
 HrMonthlyCheckConfirmed = Confirmed
 HrMonthlyCheckChangeRequested = Change requested
+HrMonthlyCheckChangeProcessed = Change processed
 HrMonthlyCheckNoAnswer = No answer
 
 #
@@ -87,3 +88,4 @@ HrMonthlyCheckAnswer = Answer
 HrMonthlyCheckChangeRequests = Change requests
 HrMonthlyCheckArrivalsAndDepartures = Arrivals and departures in the month
 HrMonthlyCheckAllEmployees = All employees
+HrMonthlyCheckMarkProcessed = Mark as processed

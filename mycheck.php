@@ -156,7 +156,7 @@ if ($answer == 'change') {
 	print '<input type="hidden" name="period" value="'.dol_escape_htmltag($period).'">';
 	print load_fiche_titre($langs->trans('HrMonthlyCheckChangeButton'), '', '');
 	print '<textarea name="note" class="quatrevingtpercent" rows="5" placeholder="'.dol_escape_htmltag($langs->trans('HrMonthlyCheckChangeDescription')).'">';
-	print dol_escape_htmltag(GETPOSTISSET('note') ? GETPOST('note', 'alphanohtml') : ((int) $recap->answer_status === HrMonthlyCheckAnswer::STATUS_CHANGE_REQUESTED ? $recap->answer_note : ''), 0, 1);
+	print dol_escape_htmltag(GETPOSTISSET('note') ? GETPOST('note', 'alphanohtml') : (HrMonthlyCheckAnswer::isChangeRequest($recap->answer_status) ? $recap->answer_note : ''), 0, 1);
 	print '</textarea>';
 	print '<div class="center">';
 	print '<input type="submit" class="button button-save" value="'.$langs->trans('Save').'">';

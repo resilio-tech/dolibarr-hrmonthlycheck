@@ -21,6 +21,10 @@
  * \brief   Page where HR reviews the answers of the employees for a month.
  */
 
+if (!defined('CSRFCHECK_WITH_TOKEN')) {
+	define('CSRFCHECK_WITH_TOKEN', '1');
+}
+
 $res = 0;
 if (!$res && !empty($_SERVER["CONTEXT_DOCUMENT_ROOT"])) {
 	$res = @include $_SERVER["CONTEXT_DOCUMENT_ROOT"]."/main.inc.php";
@@ -53,6 +57,8 @@ require_once __DIR__.'/lib/hrmonthlycheck.lib.php';
 
 $langs->loadLangs(array('hrm', 'hrmonthlycheck@hrmonthlycheck'));
 
+$action = GETPOST('action', 'aZ09');
+
 $month = GETPOSTINT('month');
 $year = GETPOSTINT('year');
 $period = ($month > 0 && $year > 0) ? sprintf('%04d%02d', $year, $month) : GETPOST('period', 'aZ09');
@@ -62,6 +68,20 @@ if (!hrmonthlycheckIsValidPeriod($period)) {
 
 if (!isModEnabled('hrmonthlycheck') || !$user->hasRight('hrmonthlycheck', 'read')) {
 	accessforbidden();
+}
+
+
+/*
+ * Actions
+ */
+
+if ($action == 'markprocessed') {
+	$answerObject = new HrMonthlyCheckAnswer($db);
+	if ($answerObject->markProcessed(GETPOSTINT('userid'), $period) > 0) {
+		header('Location: '.$_SERVER['PHP_SELF'].'?period='.urlencode($period));
+		exit;
+	}
+	setEventMessages($answerObject->error, null, 'errors');
 }
 
 $loader = new HrMonthlyCheckRecap($db);
@@ -91,15 +111,15 @@ print '</form>';
 print '<br>';
 
 $changeRequests = array_filter($recaps, function ($recap) {
-	return (int) $recap->answer_status === HrMonthlyCheckAnswer::STATUS_CHANGE_REQUESTED;
+	return HrMonthlyCheckAnswer::isChangeRequest($recap->answer_status);
 });
 $arrivalsAndDepartures = array_filter($recaps, function ($recap) {
 	return $recap->starts_in_period || $recap->ends_in_period;
 });
 
-hrmonthlycheckPrintRecapTable($loader, $changeRequests, $langs->trans('HrMonthlyCheckChangeRequests'));
-hrmonthlycheckPrintRecapTable($loader, $arrivalsAndDepartures, $langs->trans('HrMonthlyCheckArrivalsAndDepartures'));
-hrmonthlycheckPrintRecapTable($loader, $recaps, $langs->trans('HrMonthlyCheckAllEmployees'));
+hrmonthlycheckPrintRecapTable($loader, $changeRequests, $langs->trans('HrMonthlyCheckChangeRequests'), $period);
+hrmonthlycheckPrintRecapTable($loader, $arrivalsAndDepartures, $langs->trans('HrMonthlyCheckArrivalsAndDepartures'), $period);
+hrmonthlycheckPrintRecapTable($loader, $recaps, $langs->trans('HrMonthlyCheckAllEmployees'), $period);
 
 llxFooter();
 $db->close();

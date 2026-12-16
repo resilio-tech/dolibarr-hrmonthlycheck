@@ -28,6 +28,7 @@ class HrMonthlyCheckAnswer
 {
 	const STATUS_CONFIRMED = 1;
 	const STATUS_CHANGE_REQUESTED = 2;
+	const STATUS_CHANGE_PROCESSED = 3;
 
 	/** @var DoliDB Database connection */
 	public $db;
@@ -97,6 +98,43 @@ class HrMonthlyCheckAnswer
 	}
 
 	/**
+	 * Mark the change request of an employee for a period as processed by HR.
+	 *
+	 * @param int    $userId Employee
+	 * @param string $period Period in the YYYYMM format
+	 * @return int 1 on success, -1 on error
+	 */
+	public function markProcessed(int $userId, string $period): int
+	{
+		global $conf;
+
+		$sql = "UPDATE ".$this->db->prefix()."hrmonthlycheck_answer SET";
+		$sql .= " status = ".((int) self::STATUS_CHANGE_PROCESSED);
+		$sql .= " WHERE entity = ".((int) $conf->entity);
+		$sql .= " AND fk_user = ".((int) $userId);
+		$sql .= " AND yearmonth = '".$this->db->escape($period)."'";
+		$sql .= " AND status = ".((int) self::STATUS_CHANGE_REQUESTED);
+
+		if (!$this->db->query($sql)) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+
+		return 1;
+	}
+
+	/**
+	 * Whether an answer is a change request, processed or not.
+	 *
+	 * @param int|string|null $status Answer status
+	 * @return bool
+	 */
+	public static function isChangeRequest($status): bool
+	{
+		return in_array((int) $status, array(self::STATUS_CHANGE_REQUESTED, self::STATUS_CHANGE_PROCESSED), true);
+	}
+
+	/**
 	 * Status badge of an answer.
 	 *
 	 * @param int|null  $status      Answer status, null when the employee did not answer
@@ -112,6 +150,10 @@ class HrMonthlyCheckAnswer
 		if ((int) $status === self::STATUS_CHANGE_REQUESTED) {
 			$label = $outputlangs->trans('HrMonthlyCheckChangeRequested');
 			return dolGetStatus($label, $label, '', 'status1', 5);
+		}
+		if ((int) $status === self::STATUS_CHANGE_PROCESSED) {
+			$label = $outputlangs->trans('HrMonthlyCheckChangeProcessed');
+			return dolGetStatus($label, $label, '', 'status4', 5);
 		}
 
 		$label = $outputlangs->trans('HrMonthlyCheckNoAnswer');

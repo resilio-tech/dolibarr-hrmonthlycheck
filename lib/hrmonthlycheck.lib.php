@@ -63,9 +63,10 @@ function hrmonthlycheckAdminPrepareHead()
  * @param HrMonthlyCheckRecap $loader Recap loader
  * @param array<int,stdClass> $recaps Recaps to show
  * @param string              $title  Title of the table
+ * @param string              $period Period in the YYYYMM format
  * @return void
  */
-function hrmonthlycheckPrintRecapTable($loader, $recaps, $title)
+function hrmonthlycheckPrintRecapTable($loader, $recaps, $title, string $period)
 {
 	global $db, $langs;
 
@@ -105,6 +106,10 @@ function hrmonthlycheckPrintRecapTable($loader, $recaps, $title)
 		if ((string) $recap->answer_note !== '') {
 			print '<br>'.dol_nl2br(dol_escape_htmltag($recap->answer_note, 0, 1));
 		}
+		if ((int) $recap->answer_status === HrMonthlyCheckAnswer::STATUS_CHANGE_REQUESTED) {
+			$url = $_SERVER['PHP_SELF'].'?action=markprocessed&userid='.$recap->id.'&period='.urlencode($period).'&token='.newToken();
+			print '<br><a class="button smallpaddingimp" href="'.$url.'">'.$langs->trans('HrMonthlyCheckMarkProcessed').'</a>';
+		}
 		print '</td>';
 		print '</tr>';
 	}
@@ -126,7 +131,7 @@ function hrmonthlycheckCountAnswers(array $recaps): array
 	foreach ($recaps as $recap) {
 		if ((int) $recap->answer_status === HrMonthlyCheckAnswer::STATUS_CONFIRMED) {
 			$counts['confirmed']++;
-		} elseif ((int) $recap->answer_status === HrMonthlyCheckAnswer::STATUS_CHANGE_REQUESTED) {
+		} elseif (HrMonthlyCheckAnswer::isChangeRequest($recap->answer_status)) {
 			$counts['changes']++;
 		} else {
 			$counts['none']++;

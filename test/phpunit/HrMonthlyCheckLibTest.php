@@ -57,10 +57,22 @@ class HrMonthlyCheckLibTest extends TestCase
 			(object) array('answer_status' => '1'),
 			(object) array('answer_status' => '1'),
 			(object) array('answer_status' => '2'),
+			(object) array('answer_status' => '3'),
 			(object) array('answer_status' => null),
 		);
 
-		$this->assertSame(array('confirmed' => 2, 'changes' => 1, 'none' => 1), hrmonthlycheckCountAnswers($recaps));
+		$this->assertSame(array('confirmed' => 2, 'changes' => 2, 'none' => 1), hrmonthlycheckCountAnswers($recaps));
+	}
+
+	/**
+	 * @return void
+	 */
+	public function testProcessedChangeRequestIsStillAChangeRequest(): void
+	{
+		$this->assertTrue(HrMonthlyCheckAnswer::isChangeRequest('2'));
+		$this->assertTrue(HrMonthlyCheckAnswer::isChangeRequest('3'));
+		$this->assertFalse(HrMonthlyCheckAnswer::isChangeRequest('1'));
+		$this->assertFalse(HrMonthlyCheckAnswer::isChangeRequest(null));
 	}
 
 	/**

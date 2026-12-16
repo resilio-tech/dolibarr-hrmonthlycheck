@@ -1,5 +1,13 @@
 # CHANGELOG HRMONTHLYCHECK FOR [DOLIBARR ERP CRM](https://www.dolibarr.org)
 
+## 1.4.0 (unreleased)
+
+### New Features
+- Mark a change request as processed from the answers page once HR has handled it. Its flag turns from orange to green and the comment of the employee stays visible
+
+### Tests
+- `HrMonthlyCheckLibTest.php` - processed change requests are still counted as change requests
+
 ## 1.3.0 (2026-12-14)
 
 ### New Features

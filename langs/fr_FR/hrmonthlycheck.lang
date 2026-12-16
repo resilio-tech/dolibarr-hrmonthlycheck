@@ -55,6 +55,7 @@ HrMonthlyCheckEndDate = Date de départ
 HrMonthlyCheckNbDays = %s jour(s)
 HrMonthlyCheckConfirmed = Confirmé
 HrMonthlyCheckChangeRequested = Modification demandée
+HrMonthlyCheckChangeProcessed = Modification traitée
 HrMonthlyCheckNoAnswer = Pas de réponse
 
 #
@@ -87,3 +88,4 @@ HrMonthlyCheckAnswer = Réponse
 HrMonthlyCheckChangeRequests = Demandes de modification
 HrMonthlyCheckArrivalsAndDepartures = Arrivées et départs du mois
 HrMonthlyCheckAllEmployees = Tous les employés
+HrMonthlyCheckMarkProcessed = Marquer comme traitée
